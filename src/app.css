@@ -1,0 +1,300 @@
+/* Segoe UI Variable is the Windows interface font, so nothing has to be loaded.
+   Cascadia Mono is used for times and dates only, to line them up like a log file. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f5f6f3, #161a19);
+  --surface: light-dark(#ffffff, #1f2423);
+  --ink: light-dark(#1a211e, #e6eae7);
+  --muted: light-dark(#55605b, #a5afaa);
+  --line: light-dark(#d3d9d2, #38423e);
+  --field: light-dark(#7d8983, #75827c);
+  --accent: light-dark(#17624f, #7ccab0);
+  --on-accent: light-dark(#ffffff, #0f1f1a);
+  --hover: light-dark(#e8ece6, #29302e);
+  --warn: light-dark(#855000, #e8b04a);
+  --error: light-dark(#a12a1c, #ff9d8f);
+  --mono: "Cascadia Mono", Consolas, monospace;
+  --gutter: 3.5rem;
+  font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+h1,
+h2,
+h3,
+p,
+ul {
+  margin: 0;
+}
+h1 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 600;
+}
+h2 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+a {
+  color: var(--accent);
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button,
+select,
+input[type="checkbox"],
+input[type="radio"],
+summary {
+  cursor: pointer;
+}
+:disabled {
+  cursor: not-allowed;
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+button {
+  min-height: 32px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--field);
+  border-radius: 4px;
+  background: var(--surface);
+}
+button:hover:enabled {
+  background: var(--hover);
+}
+button:active:enabled {
+  border-color: var(--ink);
+}
+button:disabled {
+  color: var(--muted);
+  border-style: dashed;
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+button.primary:hover:enabled {
+  background: color-mix(in srgb, var(--accent) 88%, var(--ink));
+}
+button.primary:disabled {
+  background: none;
+  color: var(--muted);
+}
+button.quiet {
+  border-color: transparent;
+  background: none;
+  color: var(--accent);
+  padding: 0 0.5rem;
+}
+button.quiet:hover:enabled {
+  background: var(--hover);
+}
+button[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+input:not([type="checkbox"], [type="radio"]),
+select,
+textarea {
+  width: 100%;
+  min-height: 32px;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--field);
+  border-radius: 4px;
+  background: var(--surface);
+}
+textarea {
+  display: block;
+  resize: vertical;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+label > span,
+.label {
+  display: block;
+  font-size: 0.857rem;
+  color: var(--muted);
+}
+
+.muted {
+  color: var(--muted);
+}
+.warn {
+  color: var(--warn);
+}
+.error {
+  color: var(--error);
+}
+.mono {
+  font-family: var(--mono);
+  font-size: 0.857rem;
+}
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.plain {
+  list-style: none;
+  padding: 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.spread {
+  justify-content: space-between;
+}
+.grow {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.stack {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+}
+.sections {
+  display: grid;
+  gap: 2rem;
+  align-content: start;
+  min-width: 0;
+}
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+th,
+td {
+  padding: 0.375rem 0.75rem 0.375rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+th {
+  font-weight: 400;
+  font-size: 0.857rem;
+  color: var(--muted);
+}
+th.number,
+td.number {
+  text-align: right;
+}
+
+.note {
+  overflow-wrap: anywhere;
+}
+.note > * + * {
+  margin-top: 0.6rem;
+}
+.note h2,
+.note h3 {
+  margin-top: 1.5rem;
+}
+.note h4,
+.note h5 {
+  margin: 1rem 0 0;
+  font-size: 1rem;
+}
+.note ul,
+.note ol {
+  padding-left: 1.25rem;
+}
+.note li + li {
+  margin-top: 0.2rem;
+}
+.note table {
+  width: auto;
+  min-width: 60%;
+}
+.note pre {
+  margin-bottom: 0;
+  padding: 0.6rem 0.75rem;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+}
+.note code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+.note blockquote {
+  margin: 0;
+  padding-left: 1rem;
+  color: var(--muted);
+}
+.note hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.note .wikilink {
+  text-decoration: underline;
+  text-decoration-color: var(--field);
+  text-underline-offset: 3px;
+}
+.note .tag {
+  color: var(--accent);
+}
+.note .check {
+  list-style: none;
+  margin-left: -1.25rem;
+}
+.note .box {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-right: 0.4rem;
+  border: 1px solid var(--field);
+  border-radius: 2px;
+  font: 11px/1 var(--mono);
+  vertical-align: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

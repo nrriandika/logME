@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The UI only listens to events and calls logME commands.",
+  "windows": ["main", "capture"],
+  "permissions": ["core:event:default", "core:window:allow-start-dragging"]
+}

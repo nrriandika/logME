@@ -1,0 +1,12 @@
+[workspace]
+members = ["crates/core", "src-tauri"]
+resolver = "2"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true
+panic = "abort"

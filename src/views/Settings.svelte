@@ -1,0 +1,125 @@
+<script lang="ts">
+  import { api, type Preferences } from "../lib/api";
+  import { app, run } from "../lib/app.svelte";
+  import NameList from "../lib/NameList.svelte";
+  import VaultPicker from "../lib/VaultPicker.svelte";
+
+  const ui = $derived(app.ui!);
+  const s = $derived(ui.settings);
+  let recording = $state(false);
+
+  const save = (preferences: Preferences, text?: string) => run(() => api.savePreferences(preferences), () => text);
+
+  const NAMED: Record<string, string> = { " ": "Space", ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right" };
+
+  function record(e: KeyboardEvent) {
+    if (!recording) return;
+    // Tab leaves the field as usual.
+    if (e.key === "Tab") return void (recording = false);
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.key === "Escape") return void (recording = false);
+    const letter = /^(?:Key|Digit)(.)$/.exec(e.code)?.[1];
+    const key = letter ?? NAMED[e.key] ?? (/^F\d+$/.test(e.key) ? e.key : undefined);
+    const modifiers = [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift"].filter(Boolean);
+    // Shift alone would take over ordinary typing in every program.
+    if (!key || !(e.ctrlKey || e.altKey)) return;
+    recording = false;
+    const shortcut = [...modifiers, key].join("+");
+    save({ shortcut }, `Quick capture opens with ${shortcut}.`);
+  }
+</script>
+
+<header><h1>Settings</h1></header>
+<div class="sections">
+  <section class="stack">
+    <h2>Vault</h2>
+    {#key s.vault}<VaultPicker />{/key}
+    {#if !ui.isObsidian}
+      <p class="warn">
+        This folder has no .obsidian folder. Notes are still saved there, but opening them in Obsidian works only after you
+        open the folder as a vault.
+      </p>
+    {/if}
+    <p class="muted">logME reads and writes only the {ui.folder} folder inside the vault.</p>
+  </section>
+
+  <section class="stack">
+    <h2>Quick capture shortcut</h2>
+    {#if ui.shortcutError}<p class="error" role="alert">{ui.shortcutError}</p>{/if}
+    <div class="row">
+      <button onclick={() => (recording = true)} onkeydown={record} onblur={() => (recording = false)}>
+        {recording ? "Press the new shortcut" : s.shortcut}
+      </button>
+      <span class="muted">{recording ? "Include Ctrl or Alt. Esc cancels." : "Select to change."}</span>
+    </div>
+  </section>
+
+  <section class="stack">
+    <h2>Behavior</h2>
+    <label class="option">
+      <input type="checkbox" checked={ui.autostart} onchange={(e) => save({ autostart: e.currentTarget.checked })} />
+      <span>Start logME in the tray when I sign in to Windows</span>
+    </label>
+    <label class="option">
+      <input type="checkbox" checked={s.autoCarryover} onchange={(e) => save({ autoCarryover: e.currentTarget.checked })} />
+      <span>Move unfinished tasks to today with the first entry of the day</span>
+    </label>
+    <label class="option">
+      <input type="checkbox" checked={s.autoReviews} onchange={(e) => save({ autoReviews: e.currentTarget.checked })} />
+      <span>Create last week's and last month's review if they are missing</span>
+    </label>
+  </section>
+
+  <fieldset class="stack">
+    <legend>Appearance</legend>
+    <div class="row">
+      {#each ["system", "light", "dark"] as theme (theme)}
+        <label class="option">
+          <input type="radio" name="theme" checked={s.theme === theme} onchange={() => save({ theme })} />
+          <span>{{ system: "Same as Windows", light: "Light", dark: "Dark" }[theme]}</span>
+        </label>
+      {/each}
+    </div>
+  </fieldset>
+
+  <section class="stack">
+    <h2>Categories</h2>
+    <p class="muted">Renaming keeps old logs as they are. Reviews count them under the new name.</p>
+    <NameList
+      items={s.categories}
+      kind="category"
+      empty="No active categories."
+      add={api.addCategory}
+      rename={api.renameCategory}
+      archive={api.archiveCategory}
+    />
+  </section>
+</div>
+
+<style>
+  .sections {
+    max-width: 40rem;
+  }
+  .option {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 32px;
+    margin-right: 1rem;
+    cursor: pointer;
+  }
+  .option span {
+    font-size: 1rem;
+    color: var(--ink);
+  }
+  fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  legend {
+    padding: 0 0 0.75rem;
+    font-weight: 600;
+  }
+</style>

@@ -1,0 +1,6 @@
+# Only applies to the GNU toolchain. It links with the LLD and MinGW libraries that
+# ship with Rust, so a separately installed MinGW cannot break the build.
+# MSVC builds ignore this section.
+[target.x86_64-pc-windows-gnu]
+linker = "rust-lld"
+rustflags = ["-C", "link-self-contained=yes"]
