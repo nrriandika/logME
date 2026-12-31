@@ -29,6 +29,8 @@ fn main() {
             commands::set_vault,
             commands::capture_options,
             commands::capture,
+            commands::update_entry,
+            commands::delete_entry,
             commands::dashboard,
             commands::add_item,
             commands::set_task_done,

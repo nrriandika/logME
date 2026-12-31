@@ -13,7 +13,7 @@ export function notify(text: string, error = false) {
   clearTimeout(timer);
   app.notice = { text, error };
   // Errors stay until dismissed: they may need to be read twice.
-  if (!error) timer = setTimeout(() => (app.notice = undefined), 5000);
+  if (!error) timer = setTimeout(() => (app.notice = undefined), 4000);
 }
 
 export async function refresh() {
@@ -40,6 +40,17 @@ export async function run<T>(action: () => Promise<T>, done?: (result: T) => str
   }
   await refresh();
   return ok;
+}
+
+/** The color for marks beside a category's name. It belongs to the category's place in the
+    settings, so it is the same everywhere and survives a rename. */
+export function categoryColor(name: string): string {
+  const same = (other: string) => other.toLowerCase() === name.toLowerCase();
+  const list = app.ui?.settings.categories ?? [];
+  let at = list.findIndex((c) => same(c.name));
+  if (at < 0) at = list.findIndex((c) => c.former.some(same));
+  // There are eight colors that can be told apart. Any more categories share a neutral one.
+  return at >= 0 && at < 8 ? `var(--cat-${at + 1})` : "var(--cat-none)";
 }
 
 /** Data for a screen. Reloads when files change or when anything `load` reads changes. */

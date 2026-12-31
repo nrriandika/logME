@@ -4,10 +4,15 @@
   import AddItem from "../lib/AddItem.svelte";
   import { app, notify, refresh, Resource, run } from "../lib/app.svelte";
   import CaptureForm from "../lib/CaptureForm.svelte";
-  import { longDate, shortDate, weekday } from "../lib/dates";
+  import { longDate, shortDate } from "../lib/dates";
+  import { editedIn, editing } from "../lib/editing.svelte";
+  import Empty from "../lib/Empty.svelte";
+  import EntryEditor from "../lib/EntryEditor.svelte";
   import EntryList from "../lib/EntryList.svelte";
+  import Icon from "../lib/Icon.svelte";
   import Status from "../lib/Status.svelte";
   import TaskList from "../lib/TaskList.svelte";
+  import Week from "../lib/Week.svelte";
 
   let { focusCapture }: { focusCapture: number } = $props();
 
@@ -17,7 +22,10 @@
   const tasks = $derived(
     data.value?.today.tasks.filter((t) => !t.forTomorrow && (t.status === "open" || t.status === "done")) ?? [],
   );
-  const most = $derived(Math.max(1, ...(data.value?.week.map(([, n]) => n) ?? [])));
+  /** An entry that is being edited but is no longer in a list, because the file changed. */
+  const adrift = $derived(
+    data.value && editing.entry && !editedIn([...data.value.today.entries, ...data.value.recent]) ? editing.entry : undefined,
+  );
 
   onMount(() => form.focus());
   $effect(() => {
@@ -33,7 +41,7 @@
 
   function onsaved(saved: Saved) {
     if (saved.inboxReason) notify(`Saved to the Inbox folder instead of today's log. ${saved.inboxReason}`, true);
-    else notify(saved.duplicate ? "Already saved a moment ago." : `Saved at ${saved.time}.`);
+    else notify(saved.duplicate ? "Already saved a moment ago." : `Saved to vault at ${saved.time}.`);
     form.focus();
     refresh();
   }
@@ -42,12 +50,12 @@
 <header class="row spread">
   <h1>{longDate(app.ui!.today)}</h1>
   <button onclick={() => run(() => api.open({ type: "review", kind: "daily", date: app.ui!.today }))}>
-    Open log in Obsidian
+    <Icon name="open" />Open log in Obsidian
   </button>
 </header>
 
-<section class="capture" aria-label="Quick capture">
-  <CaptureForm bind:this={form} draft="today-draft" version={app.version} {onsaved} />
+<section aria-label="Quick capture">
+  <CaptureForm bind:this={form} draft="today-draft" shape="box" version={app.version} {onsaved} />
 </section>
 
 <Status {data}>
@@ -61,7 +69,7 @@
       <div class="sections">
         <section class="stack">
           <h2>Priorities</h2>
-          {#if tasks.length}<TaskList {tasks} />{:else}<p class="muted">No tasks for today yet.</p>{/if}
+          {#if tasks.length}<TaskList {tasks} />{:else}<Empty icon="reviews">No tasks for today yet. Add the first one below.</Empty>{/if}
           <AddItem date={app.ui!.today} section="Today's Priorities" label="Add a task" task projects={active.map((p) => p.name)} />
         </section>
 
@@ -80,12 +88,19 @@
           </section>
         {/if}
 
+        {#if adrift}
+          <section class="stack">
+            <p class="warn" role="alert">This entry was changed or moved outside logME. Copy your text before you close it.</p>
+            <EntryEditor entry={adrift} />
+          </section>
+        {/if}
+
         <section class="stack">
           <h2>Activity</h2>
           {#if d.today.entries.length}
             <EntryList entries={d.today.entries.toReversed()} />
           {:else}
-            <p class="muted">Nothing recorded today yet. Your first entry creates the log.</p>
+            <Empty icon="logs">Nothing recorded today yet. Your first entry creates the log.</Empty>
           {/if}
         </section>
 
@@ -97,109 +112,24 @@
         {/if}
       </div>
 
-      <aside class="sections" aria-label="This week">
-        <section class="stack">
-          <h2>Entries this week</h2>
-          <ol class="plain week">
-            {#each d.week as [date, count] (date)}
-              <li class={{ today: date === d.today.date }} title="{shortDate(date)}: {count}">
-                <span class="count">{count || ""}<span class="sr">{count ? " entries" : "No entries"}</span></span>
-                <span class="bar" style:height="{(count / most) * 48}px"></span>
-                <span class="name">{weekday(date)}</span>
-              </li>
-            {/each}
-          </ol>
-          {#if d.weekCategories.length}
-            <table>
-              <tbody>
-                {#each d.weekCategories as c (c.name)}
-                  <tr><td>{c.name}</td><td class="number">{c.count}</td></tr>
-                {/each}
-              </tbody>
-            </table>
-          {/if}
-        </section>
-
-        <section class="stack">
-          <h2>Active projects</h2>
-          {#if active.length}
-            <ul class="plain projects">
-              {#each active.toSorted((a, b) => (b.lastEntry ?? "").localeCompare(a.lastEntry ?? "")).slice(0, 8) as p (p.name)}
-                <li>
-                  <span>{p.name}</span>
-                  <span class="muted">
-                    {p.openTasks ? `${p.openTasks} open, ` : ""}{p.lastEntry ? shortDate(p.lastEntry) : "no entries in 30 days"}
-                  </span>
-                </li>
-              {/each}
-            </ul>
-          {:else}
-            <p class="muted">A project is added when you use its name in an entry.</p>
-          {/if}
-        </section>
-      </aside>
+      <aside class="sections" aria-label="This week"><Week data={d} /></aside>
     </div>
   {/snippet}
 </Status>
 
 <style>
-  .capture {
-    padding: 0.875rem 1rem 1rem;
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    background: var(--surface);
-  }
   .columns {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 15rem;
-    gap: 2rem 3rem;
+    grid-template-columns: minmax(0, 1fr) 14.5rem;
+    gap: var(--section) 2.5rem;
+  }
+  aside {
+    /* Wide windows leave room beside each other once the columns are stacked. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   }
   @media (max-width: 820px) {
     .columns {
       grid-template-columns: minmax(0, 1fr);
     }
-  }
-  .week {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    text-align: center;
-    font-size: 0.857rem;
-    color: var(--muted);
-  }
-  .week li {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-end;
-    min-height: 92px;
-  }
-  .count {
-    color: var(--ink);
-    font-variant-numeric: tabular-nums;
-  }
-  .bar {
-    width: 18px;
-    border-radius: 3px 3px 0 0;
-    background: var(--accent);
-  }
-  .name {
-    width: 100%;
-    border-top: 1px solid var(--line);
-    padding-top: 2px;
-  }
-  .today .name {
-    color: var(--ink);
-    font-weight: 600;
-  }
-  .projects li {
-    padding: 0.375rem 0;
-    border-bottom: 1px solid var(--line);
-  }
-  .projects span {
-    display: block;
-    overflow-wrap: anywhere;
-  }
-  .projects .muted {
-    font-size: 0.857rem;
   }
 </style>

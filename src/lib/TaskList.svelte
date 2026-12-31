@@ -5,26 +5,40 @@
   import { inline } from "./markdown";
 
   let { tasks, dated = false }: { tasks: Task[]; dated?: boolean } = $props();
-  const PRIORITY = ["", "high", "medium", "low"];
+  const PRIORITY = ["", "High", "Medium", "Low"];
+
+  async function toggle(task: Task, box: HTMLInputElement) {
+    const done = box.checked;
+    const saved = await run(
+      () => api.setTaskDone(task, done),
+      () => (done ? "Task completed." : undefined),
+    );
+    if (!saved) box.checked = !done;
+  }
 </script>
 
 <ul class="plain">
-  {#each tasks as task (`${task.date}:${task.line}:${task.raw}`)}
+  <!-- By line, not by content: ticking a task changes its line, and the checkbox must keep the focus. -->
+  {#each tasks as task (`${task.date}:${task.line}`)}
     <li>
       <label>
-        <input
-          type="checkbox"
-          checked={task.status === "done"}
-          onchange={(e) => {
-            const done = e.currentTarget.checked;
-            run(() => api.setTaskDone(task, done));
-          }}
-        />
+        <input type="checkbox" checked={task.status === "done"} onchange={(e) => toggle(task, e.currentTarget)} />
         <span class={["text note", { done: task.status === "done" }]}>{@html inline(task.text)}</span>
       </label>
-      {#if task.priority}<span class={task.priority === 1 ? "warn" : "muted"}>{PRIORITY[task.priority]}</span>{/if}
-      {#if task.project}<span class="muted">{task.project}</span>{/if}
-      {#if dated}<a class="mono" href="#logs/{task.date}">{shortDate(task.date)}</a>{/if}
+      <span class="meta">
+        {#if task.project}<span class="muted">{task.project}</span>{/if}
+        <span class={["priority", { high: task.priority === 1 }]}>
+          {#if task.priority}
+            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+              {#each [1, 2, 3] as bar (bar)}
+                <rect class={{ off: bar > 4 - task.priority }} x={bar * 4 - 4} y={9 - bar * 3} width="3" height={3 + bar * 3} />
+              {/each}
+            </svg>
+            {PRIORITY[task.priority]}
+          {/if}
+        </span>
+        {#if dated}<a class="mono" href="#logs/{task.date}">{shortDate(task.date)}</a>{/if}
+      </span>
     </li>
   {/each}
 </ul>
@@ -33,28 +47,78 @@
   li {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 0.75rem;
-    font-size: 0.857rem;
+    align-items: flex-start;
+    gap: 0 0.875rem;
+    margin: 0 -0.5rem;
+    padding: 0 0.5rem;
+    border-radius: var(--radius);
+    font-size: var(--text-sm);
+    transition: background-color var(--fast);
+  }
+  li:hover {
+    background: var(--hover);
   }
   label {
     display: flex;
     flex: 1 1 12rem;
-    align-items: baseline;
     gap: 0.625rem;
-    padding: 0.25rem 0;
+    padding: var(--row) 0;
     cursor: pointer;
   }
   input {
-    flex: none;
-    transform: translateY(2px);
+    /* In the middle of the first line of text. */
+    margin-top: calc((var(--leading) * 1rem - 16px) / 2);
+  }
+  .meta {
+    display: flex;
+    align-items: baseline;
+    gap: 0.875rem;
+    padding: var(--row) 0;
+    /* As high as the first line of the task, so that both are level. */
+    line-height: calc(var(--leading) * 1rem);
   }
   .text {
-    font-size: 1rem;
+    font-size: var(--text-md);
     color: var(--ink);
+    text-decoration: line-through transparent;
+    transition:
+      color var(--fast),
+      text-decoration-color var(--fast);
   }
   .done {
-    text-decoration: line-through;
     color: var(--muted);
+    text-decoration-color: currentColor;
+  }
+  .priority {
+    /* Always there, so that the columns line up. */
+    width: 4.25rem;
+    color: var(--muted);
+  }
+  .high {
+    color: var(--warn);
+  }
+  svg {
+    margin-right: 0.25rem;
+    fill: currentColor;
+  }
+  .off {
+    opacity: 0.3;
+  }
+  a {
+    color: var(--muted);
+    text-decoration-color: var(--field);
+  }
+  a:hover {
+    color: var(--ink);
+  }
+  @media (max-width: 640px) {
+    .meta {
+      flex-basis: 100%;
+      /* Below the text, not below the checkbox. */
+      padding: 0 0 var(--row) calc(16px + 0.625rem);
+    }
+    .priority {
+      width: auto;
+    }
   }
 </style>

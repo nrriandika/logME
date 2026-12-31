@@ -1,6 +1,6 @@
 <script lang="ts">
   import { api, type Preferences } from "../lib/api";
-  import { app, run } from "../lib/app.svelte";
+  import { app, categoryColor, run } from "../lib/app.svelte";
   import NameList from "../lib/NameList.svelte";
   import VaultPicker from "../lib/VaultPicker.svelte";
 
@@ -72,7 +72,7 @@
   </section>
 
   <fieldset class="stack">
-    <legend>Appearance</legend>
+    <legend>Theme</legend>
     <div class="row">
       {#each ["system", "light", "dark"] as theme (theme)}
         <label class="option">
@@ -83,23 +83,48 @@
     </div>
   </fieldset>
 
+  <fieldset class="stack">
+    <legend>Density</legend>
+    <div class="row">
+      {#each ["compact", "default", "comfortable"] as density (density)}
+        <label class="option">
+          <input type="radio" name="density" checked={s.density === density} onchange={() => save({ density })} />
+          <span>{{ compact: "Compact", default: "Default", comfortable: "Comfortable" }[density]}</span>
+        </label>
+      {/each}
+    </div>
+    <p class="muted">Compact shows more at once, Comfortable adds space between lines.</p>
+  </fieldset>
+
   <section class="stack">
     <h2>Categories</h2>
     <p class="muted">Renaming keeps old logs as they are. Reviews count them under the new name.</p>
     <NameList
       items={s.categories}
       kind="category"
+      icon="settings"
       empty="No active categories."
       add={api.addCategory}
       rename={api.renameCategory}
       archive={api.archiveCategory}
-    />
+    >
+      {#snippet mark(c)}<span class="mark" style:background={categoryColor(c.name)}></span>{/snippet}
+    </NameList>
   </section>
 </div>
 
 <style>
   .sections {
     max-width: 40rem;
+  }
+  .sections > * + * {
+    padding-top: var(--section);
+    border-top: 1px solid var(--line);
+  }
+  .mark {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
   }
   .option {
     display: flex;
@@ -110,16 +135,20 @@
     cursor: pointer;
   }
   .option span {
-    font-size: 1rem;
+    font-size: var(--text-md);
     color: var(--ink);
   }
   fieldset {
+    min-width: 0;
     margin: 0;
     padding: 0;
-    border: 0;
+    border-width: 0;
+    border-style: solid;
   }
   legend {
-    padding: 0 0 0.75rem;
+    float: left;
+    width: 100%;
+    padding: 0;
     font-weight: 600;
   }
 </style>

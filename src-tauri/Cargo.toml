@@ -1,6 +1,6 @@
 [package]
 name = "logme"
-version = "0.1.1"
+version = "0.2.1"
 description = "Local-first work journal for Obsidian vaults"
 edition = "2021"
 license = "MIT"

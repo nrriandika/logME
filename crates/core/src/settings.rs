@@ -37,6 +37,10 @@ pub struct Settings {
     pub shortcut: String,
     /// `system`, `light` or `dark`.
     pub theme: String,
+    /// `compact`, `default` or `comfortable`.
+    pub density: String,
+    /// Show only the icons in the sidebar.
+    pub sidebar_collapsed: bool,
     pub categories: Vec<Category>,
     pub last_project: Option<String>,
     pub last_category: Option<String>,
@@ -54,6 +58,8 @@ impl Default for Settings {
             vault: None,
             shortcut: "Ctrl+Alt+W".into(),
             theme: "system".into(),
+            density: "default".into(),
+            sidebar_collapsed: false,
             categories: DEFAULT_CATEGORIES
                 .iter()
                 .map(|n| Category { name: (*n).into(), ..Category::default() })

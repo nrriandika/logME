@@ -1,7 +1,9 @@
 <script lang="ts">
   import { api } from "../lib/api";
   import { app, Resource, run } from "../lib/app.svelte";
-  import { longDate, shortDate } from "../lib/dates";
+  import { longDate, shortDate, weekday } from "../lib/dates";
+  import Empty from "../lib/Empty.svelte";
+  import Icon from "../lib/Icon.svelte";
   import { render } from "../lib/markdown";
   import Status from "../lib/Status.svelte";
 
@@ -47,8 +49,9 @@
 <header><h1>Logs</h1></header>
 <div class="columns">
   <section class="stack">
-    <label>
+    <label class="search">
       <span>Search all logs</span>
+      <Icon name="search" />
       <input type="search" bind:value={typed} autocomplete="off" />
     </label>
     <Status data={list}>
@@ -60,15 +63,17 @@
               <a href="#logs/{row.date}" aria-current={row.date === selected ? "page" : undefined}>
                 <span class="row spread">
                   <span class="mono">{row.date}</span>
-                  <span class="muted">{shortDate(row.date).split(" ")[0]} {row.entries}<span class="sr"> entries</span></span>
+                  <span class="muted small">{weekday(row.date)} <span class="number">{row.entries}</span><span class="sr"> entries</span></span>
                 </span>
-                {#each row.matches as match, i (i)}<span class="match muted">{match}</span>{/each}
+                {#each row.matches as match, i (i)}<span class="match muted small">{match}</span>{/each}
               </a>
             {/each}
           </nav>
           {#if page.more}<button onclick={() => pages++}>Show older days</button>{/if}
         {:else}
-          <p class="muted">{query ? `No log contains "${query}".` : "No logs yet. Capture an entry on the Today screen."}</p>
+          <Empty icon={query ? "search" : "logs"}>
+            {query ? `No log contains "${query}".` : "No logs yet. Capture an entry on the Today screen."}
+          </Empty>
         {/if}
       {/snippet}
     </Status>
@@ -83,12 +88,12 @@
             <div class="row">
               <a href="#reviews/daily/{day}">Review this day</a>
               <button onclick={() => run(() => api.open({ type: "review", kind: "daily", date: day }))} disabled={text === null && day !== app.ui!.today}>
-                Open in Obsidian
+                <Icon name="open" />Open in Obsidian
               </button>
             </div>
           </div>
           {#if text === null}
-            <p class="muted">There is no log for this day.</p>
+            <Empty icon="logs">There is no log for this day.</Empty>
           {:else}
             <!-- The note repeats the date as its own title, which is already shown above. -->
             <div class="note">{@html render(text.replace(/^# .*$/m, ""), 1)}</div>
@@ -103,18 +108,34 @@
   .columns {
     display: grid;
     grid-template-columns: 15rem minmax(0, 1fr);
-    gap: 2rem 3rem;
+    gap: 1.5rem 2.5rem;
     align-items: start;
   }
   nav {
     max-height: calc(100vh - 13rem);
     overflow-y: auto;
-    border-top: 1px solid var(--line);
+  }
+  .search {
+    position: relative;
+  }
+  .search :global(svg) {
+    position: absolute;
+    bottom: calc(var(--control) / 2 - 8px);
+    left: 0.5rem;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .search input {
+    padding-left: 2rem;
+  }
+  .number {
+    display: inline-block;
+    min-width: 1.25rem;
   }
   nav a {
     display: block;
-    padding: 0.4rem 0.5rem;
-    border-bottom: 1px solid var(--line);
+    padding: calc(var(--row) + 0.125rem) 0.5rem;
+    border-radius: var(--radius);
     color: inherit;
     text-decoration: none;
   }
@@ -125,13 +146,12 @@
     background: var(--hover);
   }
   nav a[aria-current] {
-    background: var(--hover);
+    background: var(--selected);
     font-weight: 600;
   }
   .match {
     display: block;
     overflow: hidden;
-    font-size: 0.857rem;
     font-weight: 400;
     text-overflow: ellipsis;
     white-space: nowrap;

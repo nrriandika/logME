@@ -29,12 +29,21 @@ To try it without touching your own notes, choose the `sample-vault` folder of t
 | --- | --- |
 | Ctrl+Alt+W, anywhere | Open or close quick capture (can be changed in Settings) |
 | Ctrl+Enter | Save the entry |
-| Esc | Close quick capture and keep the text for later |
+| Esc | Close quick capture and keep the text for later. Cancel editing an entry. |
 | Ctrl+1 to Ctrl+5 | Today, Logs, Projects, Reviews, Settings |
 | Ctrl+N | Go to the capture field on the Today screen |
+| Ctrl+B | Collapse the sidebar to icons, or expand it |
 | Up and Down | Move between days in the log list |
 
 Closing the main window leaves logME in the tray. Quit from the tray menu.
+
+In the tag field, a space or comma ends a tag. Each tag can be removed again, and Backspace
+removes the last one.
+
+Point at an entry on the Today screen, or go to it with Tab, to edit, copy or delete it. Editing
+keeps the time. A deleted entry is removed from the daily log, and logME keeps no copy of it.
+
+Theme and density (Compact, Default or Comfortable) are in Settings.
 
 ### What goes where
 
@@ -139,23 +148,23 @@ first build downloads the NSIS installer tools. With the GNU toolchain, `logme.e
 
 ## Measurements
 
-Measured with `npm run perf` on 31 December 2026: release build, Intel Core i7-1165G7, 16 GB
+Measured with `npm run perf` on 1 January 2027: release build, Intel Core i7-1165G7, 16 GB
 RAM, Windows 11, a temporary vault with 750 daily logs. Your numbers will differ.
 
 | Measurement | Result |
 | --- | --- |
-| Start to visible window | median 1.17 s, max 1.43 s (5 starts) |
-| Start to dashboard with data | median 1.39 s, max 1.77 s (5 starts) |
-| First start ever, with a new WebView2 profile | 1.47 s (1 start) |
-| Shortcut to capture window | median 33 ms, max 58 ms (10 presses) |
-| Save, until the entry is on disk | median 15 ms, 95th percentile 25 ms, max 34 ms (60 saves) |
-| Ctrl+Enter until the form is clear again | median 22 ms, 95th percentile 35 ms, max 50 ms (30 saves) |
-| Search in 750 logs | median 80 ms, max 127 ms (10 searches; 33 ms median in earlier runs) |
-| Idle memory in the tray | 82 MB in 7 processes |
-| Idle memory with the main window open | 126 MB in 8 processes |
-| `logme.exe` / installer | 5.2 MB / 1.7 MB |
+| Start to visible window | median 1.16 s, max 1.28 s (5 starts) |
+| Start to dashboard with data | median 1.35 s, max 1.49 s (5 starts) |
+| First start ever, with a new WebView2 profile | 1.41 s (1 start) |
+| Shortcut to capture window | median 30 ms, max 77 ms (10 presses) |
+| Save, until the entry is on disk | median 10 ms, 95th percentile 14 ms, max 48 ms (60 saves) |
+| Ctrl+Enter until the form is clear again | median 15 ms, 95th percentile 52 ms, max 54 ms (30 saves) |
+| Search in 750 logs | median 39 ms, max 57 ms (10 searches; 80 ms median in earlier runs) |
+| Idle memory in the tray | 79 MB in 7 processes |
+| Idle memory with the main window open | 144 MB in 8 processes (135 MB in three later starts) |
+| `logme.exe` / installer | 5.3 MB / 1.7 MB |
 
 Memory is the private working set, the figure Task Manager shows, added up over logME and its
 WebView2 processes. `logme.exe` itself uses about 4 MB; the rest is WebView2. Committed private
-memory is higher: 145 MB in the tray and 200 MB with the main window open. Idle memory was read
+memory is higher: 141 MB in the tray and 220 MB with the main window open. Idle memory was read
 10 seconds after start. The starts were warm: Windows had already loaded the WebView2 files.

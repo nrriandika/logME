@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api, type Section } from "./api";
   import { run } from "./app.svelte";
+  import Icon from "./Icon.svelte";
 
   interface Props {
     date: string;
@@ -54,10 +55,13 @@
       </div>
     {/if}
   {/if}
-  <button disabled={!text.trim()}>Add</button>
+  <button disabled={!text.trim()}><Icon name="add" />Add</button>
 </form>
 
 <style>
+  .grow {
+    flex-basis: 7rem;
+  }
   .project {
     max-width: 11rem;
   }

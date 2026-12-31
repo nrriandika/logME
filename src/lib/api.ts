@@ -8,8 +8,13 @@ export interface Entry {
   time: string;
   category: string | null;
   project: string | null;
+  /** All tags, also the ones inside the text. */
   tags: string[];
+  /** Only the tags on the `Tags:` line. */
+  listedTags: string[];
   body: string;
+  line: number;
+  key: string;
 }
 
 export interface Task {
@@ -45,6 +50,8 @@ export interface Dashboard {
   projects: ProjectRow[];
   week: [date: string, entries: number][];
   weekCategories: { name: string; count: number }[];
+  /** How many projects have an entry this week. */
+  weekProjects: number;
   unreadable: string[];
 }
 
@@ -64,6 +71,8 @@ export interface UiState {
     vault: string | null;
     shortcut: string;
     theme: "system" | "light" | "dark";
+    density: "compact" | "default" | "comfortable";
+    sidebarCollapsed: boolean;
     categories: Category[];
     autoCarryover: boolean;
     autoReviews: boolean;
@@ -121,6 +130,8 @@ export interface Preview {
 
 export type Preferences = Partial<{
   theme: string;
+  density: string;
+  sidebarCollapsed: boolean;
   shortcut: string;
   autoCarryover: boolean;
   autoReviews: boolean;
@@ -135,6 +146,8 @@ export const api = {
   setVault: (path: string) => invoke<void>("set_vault", { path }),
   captureOptions: () => invoke<CaptureOptions>("capture_options"),
   capture: (entry: NewEntry) => invoke<Saved>("capture", { entry }),
+  updateEntry: ({ date, line, key }: Entry, entry: NewEntry) => invoke<void>("update_entry", { date, line, key, entry }),
+  deleteEntry: ({ date, line, key }: Entry) => invoke<void>("delete_entry", { date, line, key }),
   dashboard: () => invoke<Dashboard>("dashboard"),
   addItem: (date: string, section: Section, item: NewItem) => invoke<void>("add_item", { date, section, item }),
   setTaskDone: (task: Task, done: boolean) =>

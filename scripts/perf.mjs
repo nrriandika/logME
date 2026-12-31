@@ -67,7 +67,7 @@ try {
   app = await launch(space);
   try {
     const page = await app.page("/");
-    await page.sees("Active projects");
+    await page.sees("Recent projects");
     const command = await page.eval(`(async () => {
       const times = [];
       for (let i = 0; i < 60; i++) {

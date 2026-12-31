@@ -23,6 +23,7 @@
       <NameList
         {items}
         kind="project"
+        icon="projects"
         empty="No active projects. Add one here, or type a new name when you capture an entry."
         add={api.createProject}
         {rename}
@@ -30,7 +31,7 @@
         open={(name) => api.open({ type: "project", name })}
       >
         {#snippet details(p: ProjectRow)}
-          <span class="muted">
+          <span class="muted small">
             {p.entries} {p.entries === 1 ? "entry" : "entries"}, {p.openTasks} open{p.lastEntry ? `, last on ${shortDate(p.lastEntry)}` : ""}
           </span>
         {/snippet}
@@ -42,6 +43,5 @@
 <style>
   span {
     display: block;
-    font-size: 0.857rem;
   }
 </style>

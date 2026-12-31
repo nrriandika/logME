@@ -121,6 +121,28 @@ pub fn capture(app: AppHandle, state: State<AppState>, entry: NewEntry) -> Comma
 }
 
 #[tauri::command(async)]
+pub fn update_entry(
+    state: State<AppState>,
+    date: NaiveDate,
+    line: usize,
+    key: String,
+    entry: NewEntry,
+) -> CommandResult<()> {
+    let vault = state.vault()?;
+    daily::update_entry(&vault, date, line, &key, &entry)?;
+    // The entry is saved. A missing project note only means the name is not suggested yet.
+    if let Some(project) = entry.project.filter(|p| !p.trim().is_empty()) {
+        let _ = projects::ensure(&vault, &project, today());
+    }
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn delete_entry(state: State<AppState>, date: NaiveDate, line: usize, key: String) -> CommandResult<()> {
+    Ok(daily::delete_entry(&state.vault()?, date, line, &key)?)
+}
+
+#[tauri::command(async)]
 pub fn dashboard(app: AppHandle, state: State<AppState>) -> CommandResult<Dashboard> {
     state::catch_up_reviews(&app);
     let settings = state.settings().clone();
@@ -299,6 +321,8 @@ fn encode(text: &str) -> String {
 #[serde(rename_all = "camelCase")]
 pub struct Preferences {
     theme: Option<String>,
+    density: Option<String>,
+    sidebar_collapsed: Option<bool>,
     shortcut: Option<String>,
     auto_carryover: Option<bool>,
     auto_reviews: Option<bool>,
@@ -322,6 +346,8 @@ pub fn save_preferences(app: AppHandle, state: State<AppState>, preferences: Pre
     let themed = preferences.theme.is_some();
     state.change(|s| {
         s.theme = preferences.theme.unwrap_or_else(|| s.theme.clone());
+        s.density = preferences.density.unwrap_or_else(|| s.density.clone());
+        s.sidebar_collapsed = preferences.sidebar_collapsed.unwrap_or(s.sidebar_collapsed);
         s.shortcut = preferences.shortcut.unwrap_or_else(|| s.shortcut.clone());
         s.auto_carryover = preferences.auto_carryover.unwrap_or(s.auto_carryover);
         s.auto_reviews = preferences.auto_reviews.unwrap_or(s.auto_reviews);

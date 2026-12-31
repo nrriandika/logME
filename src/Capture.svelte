@@ -33,16 +33,19 @@
 <main>
   <header data-tauri-drag-region>
     <h1 data-tauri-drag-region>Quick capture</h1>
-    <span class="muted" data-tauri-drag-region>Ctrl+Enter saves, Esc closes and keeps the text</span>
+    <span class="muted small" data-tauri-drag-region><kbd>Ctrl+Enter</kbd> saves, <kbd>Esc</kbd> closes and keeps the text</span>
   </header>
-  <CaptureForm bind:this={form} draft="capture-draft" rows={5} {version} {onsaved} />
+  <CaptureForm bind:this={form} draft="capture-draft" shape="fill" {version} {onsaved} />
   {#if warning}<p class="warn" role="alert">{warning}</p>{/if}
 </main>
 
 <style>
   main {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
     height: 100vh;
-    padding: 0.625rem 1rem 1rem;
+    padding: 0.625rem 1rem 0.875rem;
     border: 1px solid var(--field);
     overflow: auto;
   }
@@ -50,14 +53,14 @@
     display: flex;
     justify-content: space-between;
     align-items: baseline;
-    margin-bottom: 0.25rem;
     cursor: default;
     user-select: none;
   }
   h1 {
-    font-size: 1rem;
+    font-size: var(--text-md);
   }
-  header span {
-    font-size: 0.857rem;
+  /* The whole header drags the window, the keys in it too. */
+  kbd {
+    pointer-events: none;
   }
 </style>

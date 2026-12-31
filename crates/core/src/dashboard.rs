@@ -10,7 +10,7 @@ use crate::{
 };
 use chrono::{Duration, NaiveDate};
 use serde::Serialize;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 const WINDOW: i64 = crate::carryover::LOOKBACK;
 const RECENT: usize = 8;
@@ -44,6 +44,8 @@ pub struct Dashboard {
     pub projects: Vec<ProjectRow>,
     pub week: Vec<(NaiveDate, usize)>,
     pub week_categories: Vec<Count>,
+    /// How many projects have an entry this week.
+    pub week_projects: usize,
     pub unreadable: Vec<NaiveDate>,
 }
 
@@ -58,7 +60,9 @@ pub fn build(vault: &Vault, settings: &Settings, today: NaiveDate) -> Result<Das
         .map(|d| (d, days.iter().find(|x| x.date == d).map_or(0, |x| x.entries.len())))
         .collect();
     let mut week_categories: Vec<Count> = Vec::new();
+    let mut week_projects = HashSet::new();
     for e in days.iter().filter(|d| d.date >= week[0].0).flat_map(|d| &d.entries) {
+        week_projects.extend(e.project.as_deref().map(str::to_lowercase));
         let name = e.category.as_deref().map_or("No category", |c| settings.current_category(c));
         match week_categories.iter_mut().find(|c| c.name == name) {
             Some(c) => c.count += 1,
@@ -79,6 +83,7 @@ pub fn build(vault: &Vault, settings: &Settings, today: NaiveDate) -> Result<Das
         projects,
         week,
         week_categories,
+        week_projects: week_projects.len(),
         unreadable,
     })
 }

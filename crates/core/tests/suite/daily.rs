@@ -1,6 +1,6 @@
 use crate::{at, date, entry, entry_in, no_temp_files, put, read, vault};
 use logme_core::{
-    daily::{add_item, append_entry, load, set_task_done, NewEntry, NewItem},
+    daily::{add_item, append_entry, delete_entry, load, set_task_done, update_entry, NewEntry, NewItem},
     parse::{Status, ACTIVITY, BLOCKERS, PRIORITIES, TOMORROW},
     Vault,
 };
@@ -182,4 +182,115 @@ fn tasks_can_be_added_and_ticked() {
     assert_eq!(ticked.status, Status::Done);
     set_task_done(&v, day, ticked.line, &ticked.raw, false).unwrap();
     assert_eq!(load(&v, day).unwrap().tasks[0].raw, t.raw);
+}
+
+#[test]
+fn a_task_can_be_ticked_and_unticked_before_the_list_reloads() {
+    let v = vault();
+    let day = date("2027-01-04");
+    let text = "- [ ] a\n- [ ] a\n- [ ] b\n";
+    put(&v.daily(day), text);
+    let seen = load(&v, day).unwrap().tasks;
+    // The caller still has the line as it was before the first click, and there are two of it.
+    set_task_done(&v, day, 0, &seen[0].raw, true).unwrap();
+    assert_eq!(read(&v.daily(day)), "- [x] a\n- [ ] a\n- [ ] b\n");
+    set_task_done(&v, day, 0, &seen[0].raw, false).unwrap();
+    assert_eq!(read(&v.daily(day)), text);
+    // Moved to another day is not the same as ticked.
+    put(&v.daily(day), "- [>] b\n");
+    assert_eq!(set_task_done(&v, day, 0, &seen[2].raw, true).unwrap_err().code(), "conflict");
+}
+
+/// Written by hand in ways logME would not write it, to show that those survive.
+const BY_HAND: &str = "# Day\n\n## Activity Log\n\n### 8:05 - Ops\nTags: #a,  #b\nProject: [[Work/GIS|the map]]\n\none  \ntwo #inline\n\n#### Detail\n\n### 09:00\n\nsame\n\n### 09:00\n\nsame\n\n## Blockers\n\n- x\n";
+
+fn as_new(e: &logme_core::parse::Entry) -> NewEntry {
+    NewEntry {
+        text: e.body.clone(),
+        project: e.project.clone(),
+        category: e.category.clone(),
+        tags: e.listed_tags.clone(),
+    }
+}
+
+#[test]
+fn editing_an_entry_changes_only_the_parts_that_differ() {
+    let day = date("2027-01-04");
+    for text in [BY_HAND.to_owned(), BY_HAND.replace('\n', "\r\n")] {
+        let eol = if text.contains('\r') { "\r\n" } else { "\n" };
+        let v = vault();
+        put(&v.daily(day), &text);
+        let edit = |change: &dyn Fn(&mut NewEntry)| {
+            let e = load(&v, day).unwrap().entries.remove(0);
+            let mut new = as_new(&e);
+            change(&mut new);
+            update_entry(&v, day, e.line, &e.key, &new).unwrap();
+            read(&v.daily(day))
+        };
+        assert_eq!(edit(&|_| {}), text);
+        let expected = text.replace(&format!("two #inline{eol}"), &format!("2{eol}\\## no heading{eol}"));
+        assert_eq!(edit(&|n| n.text = n.text.replace("two #inline", "2\n## no heading")), expected);
+        let expected = expected.replace("### 8:05 - Ops", "### 08:05 — Data");
+        assert_eq!(edit(&|n| n.category = Some("Data".into())), expected);
+        let old = format!("{eol}Tags: #a,  #b{eol}Project: [[Work/GIS|the map]]{eol}{eol}");
+        let expected = expected.replace(&old, &format!("{eol}{eol}Project: [[GIS]]{eol}Tags: #b{eol}{eol}"));
+        assert_eq!(edit(&|n| n.tags = vec!["b".into()]), expected);
+        let expected = expected.replace(&format!("Project: [[GIS]]{eol}Tags: #b{eol}{eol}"), "");
+        assert_eq!(edit(&|n| (n.tags, n.project) = (vec![], None)), expected);
+        assert_eq!(load(&v, day).unwrap().entries.len(), 3);
+        no_temp_files(&v);
+    }
+}
+
+#[test]
+fn an_entry_without_text_can_be_given_some() {
+    let v = vault();
+    let day = date("2027-01-04");
+    put(&v.daily(day), "### 09:00\n## Blockers\n");
+    let e = load(&v, day).unwrap().entries.remove(0);
+    assert!(update_entry(&v, day, e.line, &e.key, &entry(" ")).is_err());
+    update_entry(&v, day, e.line, &e.key, &entry("now with text")).unwrap();
+    assert_eq!(load(&v, day).unwrap().entries[0].body, "now with text");
+    assert!(read(&v.daily(day)).starts_with("### 09:00\n\nnow with text\n"));
+}
+
+#[test]
+fn deleting_an_entry_leaves_the_rest_alone() {
+    let v = vault();
+    let day = date("2027-01-04");
+    put(&v.daily(day), BY_HAND);
+    let entries = load(&v, day).unwrap().entries;
+    // Two are identical, so the line decides.
+    delete_entry(&v, day, entries[2].line, &entries[2].key).unwrap();
+    let expected = BY_HAND.replacen("### 09:00\n\nsame\n\n", "", 1);
+    assert_eq!(read(&v.daily(day)), expected);
+    delete_entry(&v, day, entries[0].line, &entries[0].key).unwrap();
+    assert_eq!(read(&v.daily(day)), "# Day\n\n## Activity Log\n\n### 09:00\n\nsame\n\n## Blockers\n\n- x\n");
+    put(&v.daily(day), "text\n### 09:00\nsame\n\n## Blockers\n");
+    let e = load(&v, day).unwrap().entries.remove(0);
+    delete_entry(&v, day, e.line, &e.key).unwrap();
+    assert_eq!(read(&v.daily(day)), "text\n\n## Blockers\n");
+}
+
+#[test]
+fn an_entry_that_changed_or_is_ambiguous_is_refused() {
+    let v = vault();
+    let day = date("2027-01-04");
+    put(&v.daily(day), BY_HAND);
+    let entries = load(&v, day).unwrap().entries;
+    // Moved by an addition above: still found, unless two could be meant.
+    let moved = BY_HAND.replacen("# Day\n", "# Day\n\nintro\n", 1);
+    put(&v.daily(day), &moved);
+    update_entry(&v, day, entries[0].line, &entries[0].key, &as_new(&entries[0])).unwrap();
+    assert_eq!(delete_entry(&v, day, entries[1].line, &entries[1].key).unwrap_err().code(), "conflict");
+    // Edited in Obsidian.
+    let changed = moved.replace("one  ", "1  ");
+    put(&v.daily(day), &changed);
+    let (line, key) = (entries[0].line, &entries[0].key);
+    assert_eq!(update_entry(&v, day, line, key, &entry("mine")).unwrap_err().code(), "conflict");
+    assert_eq!(delete_entry(&v, day, line, key).unwrap_err().code(), "conflict");
+    assert_eq!(read(&v.daily(day)), changed);
+    fs::remove_file(v.daily(day)).unwrap();
+    assert_eq!(delete_entry(&v, day, line, key).unwrap_err().code(), "conflict");
+    assert!(!v.daily(day).exists());
 }

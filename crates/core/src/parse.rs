@@ -1,6 +1,6 @@
 //! Turning a daily file into entries, tasks and notes.
 
-use crate::md::{heading, list_item, Doc};
+use crate::md::{checksum, heading, list_item, Doc};
 use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 
@@ -13,7 +13,17 @@ pub struct Entry {
     pub project: Option<String>,
     /// Lowercase, without `#`. Includes tags written inside the text.
     pub tags: Vec<String>,
+    /// Only the tags on the `Tags:` line.
+    pub listed_tags: Vec<String>,
     pub body: String,
+    /// The heading's line and a checksum of the whole entry. Used to find it again.
+    pub line: usize,
+    pub key: String,
+    /// The first line of the body, and the line after the last one with text.
+    #[serde(skip)]
+    pub body_start: usize,
+    #[serde(skip)]
+    pub end: usize,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,7 +92,7 @@ pub fn day(date: NaiveDate, text: &str) -> DayLog {
     }
 }
 
-fn entries(date: NaiveDate, doc: &Doc) -> Vec<Entry> {
+pub(crate) fn entries(date: NaiveDate, doc: &Doc) -> Vec<Entry> {
     let headings = doc.headings();
     let mut found = Vec::new();
     for (n, h) in headings.iter().enumerate() {
@@ -107,8 +117,25 @@ fn entries(date: NaiveDate, doc: &Doc) -> Vec<Entry> {
         }
         let body: Vec<_> = (start..end).map(|i| doc.text(i)).collect();
         let body = body.join("\n").trim_end().to_owned();
+        let listed_tags = tags.clone();
         push_tags(&mut tags, &body);
-        found.push(Entry { date, time, category, project, tags, body });
+        while doc.is_blank(end - 1) {
+            end -= 1;
+        }
+        let key = checksum(&doc.lines[h.line..end].concat());
+        found.push(Entry {
+            date,
+            time,
+            category,
+            project,
+            tags,
+            listed_tags,
+            body,
+            line: h.line,
+            key,
+            body_start: start.min(end),
+            end,
+        });
     }
     found
 }

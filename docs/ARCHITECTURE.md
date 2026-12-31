@@ -37,7 +37,9 @@ is what protects an edit made in Obsidian at the same moment.
 
 **Semantic operations only.** The UI sends "append this entry" or "toggle this task",
 never a whole file. A task toggle names the exact line it saw; if that line is gone, the
-operation is refused and the view reloads.
+operation is refused and the view reloads. Editing or deleting an entry works the same way, with
+a checksum of the whole entry. An edit rewrites only the parts that differ (text, properties,
+category), so whatever was written by hand in the others stays.
 
 **Generated blocks.** Reviews live between `<!-- logme:begin … -->` and
 `<!-- logme:end … -->`. Regenerating replaces only that block. The begin marker carries a
@@ -53,6 +55,15 @@ shortcut feels instant. Closing the main window destroys it, returning its memor
 **The old name still works.** The application used to be called WorkOS. An existing `WorkOS`
 folder is used in place and never renamed, `workos:` markers are read like `logme:` ones, and the
 old settings are copied on the first start.
+
+**One set of design tokens.** `src/app.css` defines every color, text size, spacing step and
+duration, and components use only those. A theme changes the colors, and a density changes the
+few sizes that depend on it through `data-density` on the root element. Quick capture has a fixed
+window size and always uses the default density.
+
+**Category colors belong to a place in the list.** The first eight categories in Settings get the
+eight colors that people with color blindness can also tell apart, and any others a neutral one.
+Nothing about colors is stored. The name is always next to the color.
 
 ## Text conventions
 

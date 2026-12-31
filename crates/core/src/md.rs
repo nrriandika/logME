@@ -51,6 +51,11 @@ impl Doc {
         self.lines.splice(at..at, new);
     }
 
+    pub fn replace(&mut self, range: Range<usize>, new: &[String]) {
+        self.lines.drain(range.clone());
+        self.insert(range.start, new);
+    }
+
     /// Lines of the YAML frontmatter, fences included. Unclosed frontmatter counts as none.
     pub fn frontmatter(&self) -> Option<Range<usize>> {
         if self.lines.is_empty() || self.text(0).trim_start_matches('\u{feff}').trim_end() != "---" {
@@ -238,17 +243,27 @@ fn simplify(s: &str) -> String {
 /// Make captured text safe to place inside a section: headings would start a new section,
 /// markers would look like a generated block, and an open fence would swallow the rest.
 pub fn contain(text: &str) -> Vec<String> {
+    contain_from(text, 6, str::trim_end)
+}
+
+/// The same for an entry that is edited. Deeper headings and line breaks written as two
+/// spaces can be in there on purpose, and do no harm.
+pub fn contain_edit(text: &str) -> Vec<String> {
+    contain_from(text, 3, |line| line)
+}
+
+fn contain_from(text: &str, deepest: usize, tidy: fn(&str) -> &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut open: Option<(char, usize)> = None;
     for line in text.replace("\r\n", "\n").replace('\r', "\n").trim_matches('\n').lines() {
-        let line = line.trim_end();
+        let line = tidy(line);
         match (open, fence(line)) {
             (None, Some((mark, len, _))) => open = Some((mark, len)),
             (Some((mark, len)), Some((m, l, false))) if m == mark && l >= len => open = None,
             _ => {}
         }
-        let special =
-            heading(line).is_some() || ["<!-- logme:", "<!-- workos:"].iter().any(|m| line.trim_start().starts_with(m));
+        let special = heading(line).is_some_and(|(level, _)| level <= deepest)
+            || ["<!-- logme:", "<!-- workos:"].iter().any(|m| line.trim_start().starts_with(m));
         if open.is_none() && special {
             let indent = line.len() - line.trim_start().len();
             out.push(format!("{}\\{}", &line[..indent], &line[indent..]));

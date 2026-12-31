@@ -17,6 +17,7 @@ fn shows_today_recent_and_unfinished() {
     assert_eq!((d.projects[0].entries, d.projects[0].open_tasks), (1, 1));
     assert_eq!(d.week.iter().map(|w| w.1).collect::<Vec<_>>(), [2, 0, 1, 0, 0, 0, 0]);
     assert_eq!((d.week_categories[0].name.as_str(), d.week_categories[0].count), ("Learning", 2));
+    assert_eq!(d.week_projects, 1);
     assert_eq!(d.unreadable, [date("2027-01-02")]);
 }
 

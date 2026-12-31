@@ -3,6 +3,8 @@
   import AddItem from "../lib/AddItem.svelte";
   import { app, notify, Resource, run } from "../lib/app.svelte";
   import { shortDate, step } from "../lib/dates";
+  import Empty from "../lib/Empty.svelte";
+  import Icon from "../lib/Icon.svelte";
   import { render } from "../lib/markdown";
   import Status from "../lib/Status.svelte";
 
@@ -45,15 +47,17 @@
 
 <header><h1>Reviews</h1></header>
 <div class="row spread">
-  <div class="row" role="group" aria-label="Review type">
+  <div class="segments" role="group" aria-label="Review type">
     {#each KINDS as [k, label] (k)}
       <button aria-pressed={k === kind} onclick={() => go(k, date)}>{label}</button>
     {/each}
   </div>
   <div class="row" role="group" aria-label="Period">
-    <button onclick={() => go(kind, step(kind, date, -1))}>Previous</button>
+    <button class="icon" aria-label="Previous" title="Previous" onclick={() => go(kind, step(kind, date, -1))}>
+      <Icon name="previous" />
+    </button>
     <button onclick={() => go(kind, app.ui!.today)}>{CURRENT[kind]}</button>
-    <button onclick={() => go(kind, step(kind, date, 1))}>Next</button>
+    <button class="icon" aria-label="Next" title="Next" onclick={() => go(kind, step(kind, date, 1))}><Icon name="next" /></button>
   </div>
 </div>
 
@@ -67,7 +71,7 @@
         </div>
         <div class="row">
           {#if review.exists}
-            <button onclick={() => run(() => api.open({ type: "review", kind, date }))}>Open in Obsidian</button>
+            <button onclick={() => run(() => api.open({ type: "review", kind, date }))}><Icon name="open" />Open in Obsidian</button>
           {/if}
           <button class="primary" disabled={review.empty} onclick={() => write(review.id, false)}>
             Save review to {where}
@@ -97,7 +101,7 @@
       {/if}
 
       {#if review.empty}
-        <p class="muted">Nothing was recorded in this period, so there is nothing to review.</p>
+        <Empty icon="reviews">Nothing was recorded in this period, so there is nothing to review.</Empty>
       {:else}
         <div class="note">{@html render(review.markdown, 1)}</div>
       {/if}
@@ -132,6 +136,6 @@
   .confirm {
     padding: 0.875rem 1rem;
     border: 1px solid var(--warn);
-    border-radius: 4px;
+    border-radius: var(--radius-lg);
   }
 </style>

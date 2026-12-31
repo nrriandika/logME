@@ -2,8 +2,8 @@
 
 use crate::{
     fsx,
-    md::{contain, Doc},
-    parse::{self, DayLog, Status, ACTIVITY, SECTIONS},
+    md::{contain, contain_edit, Doc},
+    parse::{self, DayLog, Entry, Status, ACTIVITY, SECTIONS},
     projects::clean_name,
     vault::{long_date, DAILY_TEMPLATE},
     Error, Result, Vault,
@@ -67,31 +67,12 @@ pub fn load_all(vault: &Vault, dates: &[NaiveDate]) -> (Vec<DayLog>, Vec<NaiveDa
 /// Append an activity to the day of `now`. If the daily file cannot be changed, the entry
 /// goes to its own file in `Inbox/` so it is never lost.
 pub fn append_entry(vault: &Vault, now: NaiveDateTime, new: &NewEntry) -> Result<Saved> {
-    if new.text.trim().is_empty() {
-        return Err(Error::Invalid("Write something before saving.".into()));
-    }
+    let Fields { category, project, tags } = fields(new)?;
     let time = now.format("%H:%M").to_string();
-    let category = new.category.as_deref().map(one_line).filter(|c| !c.is_empty());
-    let project = new.project.as_deref().map(clean_name).filter(|p| !p.is_empty());
-    let mut tags: Vec<_> = new.tags.iter().filter_map(|t| parse::clean_tag(t)).collect();
-    tags.dedup();
     let body = contain(&new.text);
 
-    let mut lines = vec![match &category {
-        Some(c) => format!("### {time} — {c}"),
-        None => format!("### {time}"),
-    }];
-    if let Some(p) = &project {
-        lines.extend([String::new(), format!("Project: [[{p}]]")]);
-    }
-    if !tags.is_empty() {
-        if project.is_none() {
-            lines.push(String::new());
-        }
-        let tags: Vec<_> = tags.iter().map(|t| format!("#{t}")).collect();
-        lines.push(format!("Tags: {}", tags.join(" ")));
-    }
-    lines.push(String::new());
+    let mut lines = vec![entry_heading(&time, category.as_deref())];
+    lines.extend(properties(project.as_deref(), &tags));
     lines.extend_from_slice(&body);
 
     let date = now.date();
@@ -118,6 +99,95 @@ pub fn append_entry(vault: &Vault, now: NaiveDateTime, new: &NewEntry) -> Result
             Ok(saved)
         }
         Err(e) => Err(e),
+    }
+}
+
+struct Fields {
+    category: Option<String>,
+    project: Option<String>,
+    tags: Vec<String>,
+}
+
+fn fields(new: &NewEntry) -> Result<Fields> {
+    if new.text.trim().is_empty() {
+        return Err(Error::Invalid("Write something before saving.".into()));
+    }
+    let mut tags: Vec<_> = new.tags.iter().filter_map(|t| parse::clean_tag(t)).collect();
+    tags.dedup();
+    Ok(Fields {
+        category: new.category.as_deref().map(one_line).filter(|c| !c.is_empty()),
+        project: new.project.as_deref().map(clean_name).filter(|p| !p.is_empty()),
+        tags,
+    })
+}
+
+fn entry_heading(time: &str, category: Option<&str>) -> String {
+    category.map_or_else(|| format!("### {time}"), |c| format!("### {time} — {c}"))
+}
+
+/// What stands between an entry's heading and its text, blank lines included.
+fn properties(project: Option<&str>, tags: &[String]) -> Vec<String> {
+    let mut lines = vec![String::new()];
+    lines.extend(project.map(|p| format!("Project: [[{p}]]")));
+    if !tags.is_empty() {
+        let tags: Vec<_> = tags.iter().map(|t| format!("#{t}")).collect();
+        lines.push(format!("Tags: {}", tags.join(" ")));
+    }
+    if lines.len() > 1 {
+        lines.push(String::new());
+    }
+    lines
+}
+
+/// Change the entry the user saw. Its time stays, and so does every part that is the same
+/// as before, whatever way it was written. Refused when the entry is no longer there.
+pub fn update_entry(vault: &Vault, date: NaiveDate, line: usize, key: &str, new: &NewEntry) -> Result<()> {
+    let Fields { category, project, tags } = fields(new)?;
+    fsx::update(&vault.daily(date), |text| {
+        let mut doc = Doc::parse(text.ok_or_else(entry_gone)?);
+        let old = find_entry(&doc, date, line, key).ok_or_else(entry_gone)?;
+        // From the last line up, so that the numbers of the lines above stay right.
+        if new.text.replace("\r\n", "\n").trim_end() != old.body {
+            doc.replace(old.body_start..old.end, &contain_edit(&new.text));
+        }
+        let same_project = new.project.as_deref().map(str::trim).filter(|p| !p.is_empty()) == old.project.as_deref();
+        if !(same_project && tags == old.listed_tags) || old.body.is_empty() {
+            doc.replace(old.line + 1..old.body_start, &properties(project.as_deref(), &tags));
+        }
+        if category != old.category {
+            doc.set(old.line, &entry_heading(&old.time, category.as_deref()));
+        }
+        Ok(Some(doc.render()))
+    })
+    .map(drop)
+}
+
+/// Remove the entry the user saw. Refused when it is no longer there.
+pub fn delete_entry(vault: &Vault, date: NaiveDate, line: usize, key: &str) -> Result<()> {
+    fsx::update(&vault.daily(date), |text| {
+        let mut doc = Doc::parse(text.ok_or_else(entry_gone)?);
+        let old = find_entry(&doc, date, line, key).ok_or_else(entry_gone)?;
+        let mut end = (old.end..doc.lines.len()).find(|&i| !doc.is_blank(i)).unwrap_or(doc.lines.len());
+        // Whatever follows keeps a blank line above it.
+        if end > old.end && old.line > 0 && !doc.is_blank(old.line - 1) {
+            end -= 1;
+        }
+        doc.replace(old.line..end, &[]);
+        Ok(Some(doc.render()))
+    })
+    .map(drop)
+}
+
+fn entry_gone() -> Error {
+    Error::Conflict("That entry was changed outside logME, so nothing was saved. The list has been reloaded.".into())
+}
+
+/// `line` tells identical entries apart. Lines move when something is added above.
+fn find_entry(doc: &Doc, date: NaiveDate, line: usize, key: &str) -> Option<Entry> {
+    let mut same: Vec<_> = parse::entries(date, doc).into_iter().filter(|e| e.key == key).collect();
+    match same.iter().position(|e| e.line == line) {
+        Some(at) => Some(same.swap_remove(at)),
+        None => same.pop().filter(|_| same.is_empty()),
     }
 }
 
@@ -173,17 +243,25 @@ pub fn add_item(vault: &Vault, date: NaiveDate, section: &str, new: &NewItem) ->
 }
 
 /// Tick or untick the task the user saw. `raw` is its full line; `line` tells identical
-/// lines apart. Refused when the line is no longer there.
+/// lines apart. Refused when the line is no longer there. A line that only differs in being
+/// ticked is still the same task: a quick second click comes before the list has reloaded.
 pub fn set_task_done(vault: &Vault, date: NaiveDate, line: usize, raw: &str, done: bool) -> Result<()> {
     let gone = || Error::Conflict("That task was changed outside logME. The list has been reloaded.".into());
     fsx::update(&vault.daily(date), |text| {
         let mut doc = Doc::parse(text.ok_or_else(gone)?);
-        let at = find_line(&doc, line, raw).ok_or_else(gone)?;
+        let same = |i: &usize| *i < doc.lines.len() && unticked(doc.text(*i)).is_some_and(|t| Some(t) == unticked(raw));
+        let at = Some(line).filter(same).or_else(|| find_line(&doc, line, raw)).ok_or_else(gone)?;
         let marked = with_mark(raw, if done { 'x' } else { ' ' }).ok_or_else(gone)?;
         doc.set(at, &marked);
         Ok(Some(doc.render()))
     })
     .map(drop)
+}
+
+/// The line of an open or done task as it is when open.
+fn unticked(raw: &str) -> Option<String> {
+    let task = parse::task_line(raw)?;
+    matches!(task.status, Status::Open | Status::Done).then(|| with_mark(raw, ' ')).flatten()
 }
 
 pub(crate) fn find_line(doc: &Doc, hint: usize, raw: &str) -> Option<usize> {

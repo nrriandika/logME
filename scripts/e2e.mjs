@@ -168,7 +168,7 @@ async function screens() {
       await page.key("n", { ctrl: true });
       await page.type("Checked <b>row counts</b>\n## not a heading");
       await page.click("Save entry");
-      await page.sees("Saved at");
+      await page.sees("Saved to vault at");
       await has(daily(space), "Checked <b>row counts</b>\n\\## not a heading\n");
       assert.equal(await page.eval("document.querySelectorAll('.entry b').length"), 0);
     });
@@ -180,6 +180,83 @@ async function screens() {
       await has(daily(space), "- [ ] Review indexes [[ArcSDE Maintenance]] #p1\n");
       await page.click("Review indexes", "check");
       await has(daily(space), "- [x] Review indexes [[ArcSDE Maintenance]] #p1\n");
+    });
+    await check("ticking with the keyboard keeps the focus on the task", async () => {
+      const box = "document.activeElement.matches('input[type=checkbox]') && document.activeElement.closest('label').innerText.trim() === 'Review indexes'";
+      await page.eval("[...document.querySelectorAll('label')].find((l) => l.innerText.trim() === 'Review indexes').control.focus()");
+      for (const [mark, message] of [[" ", undefined], ["x", "Task completed."]]) {
+        await page.key(" ", { code: "Space", vk: 32 });
+        await has(daily(space), `- [${mark}] Review indexes`);
+        if (message) await page.sees(message);
+        await sleep(200);
+        assert(await page.eval(box), "focus moved");
+      }
+    });
+    await check("tags become chips that can be removed, and a chosen project survives a reload", async () => {
+      await page.fill("Project", "Web GIS Portal");
+      await page.fill("Tags", "alpha, beta gamma");
+      const chips = () => page.eval("[...document.querySelectorAll('.chip')].map((c) => c.innerText.trim()).join(' ')");
+      await until("two chips", async () => (await chips()) === "#alpha #beta");
+      await page.click("#impact");
+      await page.click("Remove tag alpha");
+      await until("alpha is gone", async () => (await chips()) === "#beta #impact");
+      await shot(page, "composer");
+      await page.eval("dispatchEvent(new Event('focus'))");
+      await sleep(300);
+      assert.equal(await page.eval("document.querySelector('.fields input').value"), "Web GIS Portal");
+      await page.fill("What did you do?", "Chips and all");
+      await page.key("Enter", { ctrl: true, vk: 13 });
+      await has(daily(space), "\n\nProject: [[Web GIS Portal]]\nTags: #impact #beta #gamma\n\nChips and all\n");
+      await until("chips cleared", async () => (await chips()) === "");
+    });
+    const row = (text) => `[...document.querySelectorAll('.entry')].find((e) => e.innerText.includes(${JSON.stringify(text)}))`;
+    const press = (text, action) => page.eval(`${row(text)}.querySelector('button[aria-label^=${action}]').click()`);
+    await check("edit an entry: Escape cancels, Ctrl+Enter saves, a change outside is not overwritten", async () => {
+      await until("the entry", () => page.eval(`!!${row("Chips and all")}`));
+      const at = await page.eval(`(() => { const r = ${row("Chips and all")}.getBoundingClientRect(); return { x: r.x + 80, y: r.y + 20 }; })()`);
+      await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });
+      await until("the actions on hover", () => page.eval(`getComputedStyle(${row("Chips and all")}.querySelector('.actions')).opacity === "1"`));
+      await shot(page, "entry-hover");
+      const before = read(daily(space));
+      await press("Chips and all", "Edit");
+      await until("the editor", () => page.eval("document.activeElement.closest('.entry') && document.activeElement.value === 'Chips and all'"));
+      await shot(page, "entry-edit");
+      await page.type("lost ");
+      await page.key("Escape", { vk: 27 });
+      await until("focus back on the button", () => page.eval("document.activeElement.getAttribute('aria-label')?.startsWith('Edit entry')"));
+      assert.equal(read(daily(space)), before);
+      await press("Chips and all", "Edit");
+      await until("the editor", () => page.eval("document.activeElement.tagName === 'TEXTAREA'"));
+      await page.eval("document.activeElement.select()");
+      await page.type("Edited text");
+      await page.key("Enter", { ctrl: true, vk: 13 });
+      await page.sees("Entry updated.");
+      assert.equal(read(daily(space)), before.replace("Chips and all", "Edited text"));
+      await until("the new text", () => page.eval(`!!${row("Edited text")}`));
+      await press("Edited text", "Edit");
+      await page.eval("document.activeElement.select()");
+      await page.type("Mine");
+      writeFileSync(daily(space), read(daily(space)).replace("Edited text", "Theirs"));
+      await page.sees("This entry was changed or moved outside logME");
+      assert.equal(await page.eval("[...document.querySelectorAll('textarea')].at(-1).value"), "Mine");
+      await page.click("Save changes");
+      await page.sees("That entry was changed outside logME");
+      assert(read(daily(space)).includes("Theirs"));
+      await page.click("Dismiss");
+      await page.click("Cancel");
+    });
+    await check("delete an entry after asking", async () => {
+      const before = read(daily(space));
+      await press("Theirs", "Delete");
+      await page.sees("Delete this entry from the daily log?");
+      await page.key("Enter", { vk: 13 }); // The safe answer has the focus.
+      await page.gone("Delete this entry from the daily log?");
+      assert.equal(read(daily(space)), before);
+      await press("Theirs", "Delete");
+      await page.click("Delete");
+      await page.sees("Entry deleted.");
+      await until("the entry is gone", () => page.eval(`!${row("Theirs")}`));
+      assert(!read(daily(space)).includes("Theirs") && read(daily(space)).includes("row counts"));
     });
     await check("move unfinished tasks to today", async () => {
       await page.click("Move to today");
@@ -288,6 +365,30 @@ async function screens() {
       await page.sees("Quick capture opens with Ctrl+Alt+Shift+F12.");
       assert.equal(settings().shortcut, "Ctrl+Alt+Shift+F12");
     });
+    await check("density and the sidebar are remembered", async () => {
+      await page.click("Compact", "check");
+      await until("saved", () => settings().density === "compact");
+      assert.equal(await page.eval("getComputedStyle(document.querySelector('.option')).minHeight && document.documentElement.dataset.density"), "compact");
+      const width = () => page.eval("document.querySelector('nav').offsetWidth");
+      const wide = await width();
+      await page.key("b", { ctrl: true });
+      await until("saved", () => settings().sidebarCollapsed === true);
+      await until("narrow", async () => (await width()) < wide / 2);
+      await page.click("Today", "link");
+      await page.sees("Priorities");
+      await shot(page, "today-compact-collapsed");
+      await page.click("Settings", "link");
+      await page.click("Comfortable", "check");
+      await until("saved", () => settings().density === "comfortable");
+      await page.click("Collapse sidebar");
+      await until("wide again", async () => (await width()) === wide);
+      await page.key("1", { ctrl: true });
+      await page.sees("Priorities");
+      await shot(page, "today-comfortable");
+      await page.key("5", { ctrl: true });
+      await page.click("Default", "check");
+      await until("saved", () => settings().density === "default" && settings().sidebarCollapsed === false);
+    });
     await check("automatic carryover runs with the next entry", async () => {
       const yesterday = daily(space, daysAgo(1));
       mkdirSync(dirname(yesterday), { recursive: true });
@@ -304,14 +405,14 @@ async function screens() {
         await page.eval('location.hash = "settings"');
         await page.click(label, "check");
         await until(`${scheme} theme`, () => page.eval(`matchMedia("(prefers-color-scheme: ${scheme})").matches`));
-        for (const width of [380, 1080]) {
+        for (const width of [380, 720, 1080]) {
           await page.send("Emulation.setDeviceMetricsOverride", { width, height: 760, deviceScaleFactor: 1, mobile: false });
           for (const screen of ["today", "logs", "projects", `reviews/weekly/${daysAgo(7)}`, "settings"]) {
             await page.eval(`location.hash = "${screen}"`);
             await sleep(120);
             const over = await page.eval("document.documentElement.scrollWidth - innerWidth");
             assert(over <= 0, `${screen} overflows by ${over}px at ${width}px`);
-            if (width === 380 || scheme === "dark") await shot(page, `${screen.split("/")[0]}-${scheme}-${width}`);
+            await shot(page, `${screen.split("/")[0]}-${scheme}-${width}`);
           }
         }
       }
