@@ -9,28 +9,19 @@ and no network access. If you uninstall logME, your notes stay where they are.
 
 ## Install
 
-Run `logME_0.1.1_x64-setup.exe` (see [Build](#build)). It installs for the current user and
-does not need administrator rights. The installer is not code signed, so Windows SmartScreen
-may ask you to confirm. logME needs the WebView2 runtime, which is part of Windows 11; on a
-computer without it, the installer downloads it from Microsoft.
+1. Download `logME_<version>_x64-setup.exe` from the
+   [latest release](https://github.com/nrriandika/logME/releases/latest).
+2. Run it. It installs for the current user and does not need administrator rights.
+3. The installer is not code signed, so Windows SmartScreen may warn you. Choose **More info**,
+   then **Run anyway**.
+
+logME needs the WebView2 runtime, which is part of Windows 11; on a computer without it, the
+installer downloads it from Microsoft. To build the installer yourself, see [Build](#build).
 
 At first start, choose your vault. logME creates a `logME` folder in it and never changes
 anything outside that folder.
 
 To try it without touching your own notes, choose the `sample-vault` folder of this repository.
-
-### Coming from WorkOS
-
-logME is the new name of WorkOS. Windows sees it as a separate application, so:
-
-1. Quit WorkOS from its tray menu. Text left in the capture window is not carried over, so
-   save it first.
-2. Install logME and start it. It copies your WorkOS settings.
-3. Uninstall WorkOS in Windows Settings.
-
-A vault that already has a `WorkOS` folder keeps using it. To switch, close logME and rename the
-folder to `logME`. If you opened that folder itself as a vault in Obsidian, you then have to open
-it there again.
 
 ## Use
 
