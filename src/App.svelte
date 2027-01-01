@@ -65,7 +65,7 @@
             aria-current={name === screen ? "page" : undefined}
             title="{title(name)} (Ctrl+{i + 1})"
           >
-            <Icon {name} /><span>{title(name)}</span><kbd>Ctrl+{i + 1}</kbd>
+            <Icon {name} /><span>{title(name)}</span>
           </a>
         {/each}
         <div class="foot">
@@ -158,13 +158,6 @@
   nav a[aria-current] :global(svg) {
     color: var(--accent);
   }
-  nav kbd {
-    font-weight: 400;
-  }
-  nav a kbd {
-    margin-left: auto;
-    border-color: transparent;
-  }
   .foot {
     display: grid;
     gap: 0.75rem;
@@ -184,7 +177,7 @@
     justify-content: center;
     padding: 0;
   }
-  .collapsed :is(span, kbd, p) {
+  .collapsed :is(span, p) {
     display: none;
   }
   main {
@@ -245,7 +238,6 @@
       border-bottom: 1px solid var(--line);
     }
     nav a :global(svg),
-    nav kbd,
     .foot {
       display: none;
     }

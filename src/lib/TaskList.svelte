@@ -1,4 +1,11 @@
+<script module lang="ts">
+  /** Saves run one after another, so a quick second click cannot be overtaken by the first. */
+  let queue: Promise<unknown> = Promise.resolve();
+</script>
+
 <script lang="ts">
+  import { tick, untrack } from "svelte";
+  import { SvelteMap } from "svelte/reactivity";
   import { api, type Task } from "./api";
   import { run } from "./app.svelte";
   import { shortDate } from "./dates";
@@ -7,13 +14,36 @@
   let { tasks, dated = false }: { tasks: Task[]; dated?: boolean } = $props();
   const PRIORITY = ["", "High", "Medium", "Low"];
 
-  async function toggle(task: Task, box: HTMLInputElement) {
-    const done = box.checked;
-    const saved = await run(
-      () => api.setTaskDone(task, done),
-      () => (done ? "Task completed." : undefined),
+  /** What was clicked last. Shown until a list loaded after the save arrives, because a list
+      that was already on its way still has the old state. */
+  const clicked = new SvelteMap<string, { done: boolean; saved: boolean }>();
+  const id = (task: Task) => `${task.date}:${task.line}:${task.text}`;
+  const isDone = (task: Task) => clicked.get(id(task))?.done ?? task.status === "done";
+
+  $effect.pre(() => {
+    void tasks;
+    untrack(() => {
+      for (const [key, click] of clicked) if (click.saved) clicked.delete(key);
+    });
+  });
+
+  async function toggle(task: Task, done: boolean) {
+    const key = id(task);
+    const click = { done, saved: false };
+    const isLast = () => clicked.get(key) === click;
+    clicked.set(key, click);
+    const ok = await run(
+      () => {
+        const save = queue.then(() => api.setTaskDone(task, done));
+        queue = save.catch(() => {});
+        return save;
+      },
+      () => (done && isLast() ? "Task completed." : undefined),
     );
-    if (!saved) box.checked = !done;
+    // From here on, only a list loaded after the save can arrive.
+    await tick();
+    if (ok) click.saved = true;
+    else if (isLast()) clicked.delete(key);
   }
 </script>
 
@@ -22,8 +52,8 @@
   {#each tasks as task (`${task.date}:${task.line}`)}
     <li>
       <label>
-        <input type="checkbox" checked={task.status === "done"} onchange={(e) => toggle(task, e.currentTarget)} />
-        <span class={["text note", { done: task.status === "done" }]}>{@html inline(task.text)}</span>
+        <input type="checkbox" checked={isDone(task)} onchange={(e) => toggle(task, e.currentTarget.checked)} />
+        <span class={["text note", { done: isDone(task) }]}>{@html inline(task.text)}</span>
       </label>
       <span class="meta">
         {#if task.project}<span class="muted">{task.project}</span>{/if}

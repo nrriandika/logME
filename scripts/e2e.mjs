@@ -192,6 +192,17 @@ async function screens() {
         assert(await page.eval(box), "focus moved");
       }
     });
+    await check("two quick clicks on a task leave it as it was", async () => {
+      const box = "[...document.querySelectorAll('label')].find((l) => l.innerText.trim() === 'Review indexes').control";
+      for (const gap of [0, 0, 15, 15, 30, 30, 60, 60]) {
+        await page.key(" ", { code: "Space", vk: 32 });
+        await sleep(gap);
+        await page.key(" ", { code: "Space", vk: 32 });
+        await sleep(500);
+        assert(read(daily(space)).includes("- [x] Review indexes"), `the file is wrong after ${gap} ms`);
+        assert.equal(await page.eval(`${box}.checked`), true, `the checkbox is wrong after ${gap} ms`);
+      }
+    });
     await check("tags become chips that can be removed, and a chosen project survives a reload", async () => {
       await page.fill("Project", "Web GIS Portal");
       await page.fill("Tags", "alpha, beta gamma");
@@ -360,6 +371,8 @@ async function screens() {
       await until("renamed", () => settings().categories.some((c) => c.name === "Training" && c.former[0] === "Learning"));
       await page.click("Archive Meetings");
       await page.sees("Archived (1)");
+      assert.equal(await page.eval("document.querySelectorAll('nav a kbd').length"), 0);
+      for (const text of ["Hotkeys", "Ctrl+N", "Ctrl+B"]) await page.sees(text);
       await page.click(TEST_SHORTCUT);
       await page.key("F12", { ctrl: true, alt: true, shift: true, vk: 123 });
       await page.sees("Quick capture opens with Ctrl+Alt+Shift+F12.");

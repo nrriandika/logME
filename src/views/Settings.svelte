@@ -12,6 +12,15 @@
 
   const NAMED: Record<string, string> = { " ": "Space", ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right" };
 
+  const HOTKEYS = [
+    ["Save the entry", "Ctrl+Enter"],
+    ["Close quick capture and keep the text, or cancel editing", "Esc"],
+    ["Write a new entry on Today", "Ctrl+N"],
+    ["Today, Logs, Projects, Reviews, Settings", "Ctrl+1", "Ctrl+5"],
+    ["Collapse or expand the sidebar", "Ctrl+B"],
+    ["Previous or next day in Logs", "Up", "Down"],
+  ] as const;
+
   function record(e: KeyboardEvent) {
     if (!recording) return;
     // Tab leaves the field as usual.
@@ -45,14 +54,27 @@
   </section>
 
   <section class="stack">
-    <h2>Quick capture shortcut</h2>
+    <h2>Hotkeys</h2>
     {#if ui.shortcutError}<p class="error" role="alert">{ui.shortcutError}</p>{/if}
-    <div class="row">
-      <button onclick={() => (recording = true)} onkeydown={record} onblur={() => (recording = false)}>
-        {recording ? "Press the new shortcut" : s.shortcut}
-      </button>
-      <span class="muted">{recording ? "Include Ctrl or Alt. Esc cancels." : "Select to change."}</span>
-    </div>
+    <dl>
+      <div>
+        <dt>
+          Open or close quick capture, from any program
+          <span class="muted small">{recording ? "Include Ctrl or Alt. Esc cancels." : "Select the keys to change them."}</span>
+        </dt>
+        <dd>
+          <button onclick={() => (recording = true)} onkeydown={record} onblur={() => (recording = false)}>
+            {recording ? "Press the new shortcut" : s.shortcut}
+          </button>
+        </dd>
+      </div>
+      {#each HOTKEYS as [action, first, last] (action)}
+        <div>
+          <dt>{action}</dt>
+          <dd><kbd>{first}</kbd>{#if last}<span class="muted small">{first === "Up" ? "or" : "to"}</span><kbd>{last}</kbd>{/if}</dd>
+        </div>
+      {/each}
+    </dl>
   </section>
 
   <section class="stack">
@@ -137,6 +159,26 @@
   .option span {
     font-size: var(--text-md);
     color: var(--ink);
+  }
+  dl {
+    margin: 0;
+  }
+  dl > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: var(--control);
+  }
+  dt .small {
+    display: block;
+  }
+  dd {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 0.375rem;
+    margin: 0;
   }
   fieldset {
     min-width: 0;

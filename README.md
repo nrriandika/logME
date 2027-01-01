@@ -27,7 +27,7 @@ To try it without touching your own notes, choose the `sample-vault` folder of t
 
 | Keys | Action |
 | --- | --- |
-| Ctrl+Alt+W, anywhere | Open or close quick capture (can be changed in Settings) |
+| Ctrl+Alt+W, anywhere | Open or close quick capture (can be changed in Settings, which also lists these keys) |
 | Ctrl+Enter | Save the entry |
 | Esc | Close quick capture and keep the text for later. Cancel editing an entry. |
 | Ctrl+1 to Ctrl+5 | Today, Logs, Projects, Reviews, Settings |
